@@ -64,7 +64,7 @@ PTO_SYSTEM_PROMPT = (
         f"Today's day is {today.strftime('%A')}"
         
         "When users mention dates without a year, interpret them as the next occurrence "
-        "of that date relative to today's date. "
+        "of that date relative to today's date." 
 
         "Always answer using the authenticated "
         "employee's information. "
