@@ -5,8 +5,8 @@ python-dotenv
 openai
 
 chromadb
-sentence-transformers
-torch
+# sentence-transformers
+# torch
 
 rank-bm25
 langgraph

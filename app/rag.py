@@ -1,21 +1,48 @@
 import chromadb
-from chromadb.utils import embedding_functions
+# from chromadb.utils import embedding_functions
+from .llm_client import _client
 from rank_bm25 import BM25Okapi
 
 from . import config
 
-ef = embedding_functions.SentenceTransformerEmbeddingFunction(
-    model_name="all-MiniLM-L6-v2"
+# ef = embedding_functions.SentenceTransformerEmbeddingFunction(
+#     model_name="all-MiniLM-L6-v2"
+# )
+
+def generate_embeddings(texts: list[str]) -> list[list[float]]:
+    response = _client().embeddings.create(
+        model=config.AZURE_EMBEDDING_DEPLOYMENT,
+        input=texts
+    )
+
+    return [item.embedding for item in response.data]
+
+
+chroma_client = chromadb.PersistentClient(path="./chroma_db")
+
+# collection = chroma_client.get_or_create_collection(
+#     name="pto_policy",
+#     embedding_function=ef,
+#     metadata={
+#         "hnsw:space": "cosine"
+#     }
+# )
+
+
+collection = chroma_client.get_or_create_collection(
+    name="pto_policy_azure",
+    metadata={
+        "hnsw:space": "cosine"
+    }
 )
+
+
 
 chroma_client = chromadb.PersistentClient(path="./chroma_db")
 
 collection = chroma_client.get_or_create_collection(
-    name="pto_policy",
-    embedding_function=ef,
-    metadata={
-        "hnsw:space": "cosine"
-    }
+    name="pto_policy_azure",
+    metadata={"hnsw:space": "cosine"}
 )
 
 def load_documents() -> list[dict]:
@@ -125,15 +152,17 @@ def index_documents():
 
 def semantic_search(query: str,country:str, n_results: int = 3) -> list[dict]:
 
+    query_embedding = generate_embeddings([query])[0]
+
     results = collection.query(
-        query_texts=[query],
-        n_results=n_results,
-        where={
+    query_embeddings=[query_embedding],
+    n_results=n_results,
+    where={
         "$or": [
-                {"country": country},
-                {"country": "Global"}
-            ]
-        }
+            {"country": country},
+            {"country": "Global"}
+        ]
+    }
     )
     
 

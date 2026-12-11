@@ -19,7 +19,10 @@ AZURE_CHAT_DEPLOYMENT = os.getenv("AZURE_OPENAI_CHAT_DEPLOYMENT", "gpt-4o-mini")
 EMAIL_ADDRESS: str = os.getenv("EMAIL_ADDRESS")
 EMAIL_PASSWORD: str = os.getenv("EMAIL_PASSWORD")
 HR_EMAIL: str = os.getenv("HR_EMAIL")
-
+AZURE_EMBEDDING_DEPLOYMENT = os.getenv(
+    "AZURE_OPENAI_EMBEDDING_DEPLOYMENT",
+    "text-embedding-ada-002"
+)
 
 today = date.today()
 

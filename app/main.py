@@ -11,11 +11,21 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 #to convert json into python objects
 
+from contextlib import asynccontextmanager
+from .rag import index_documents
+
 from .data_store import _EMPLOYEES
 from .agent_graph import graph
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    logger.info("Indexing PTO policies...")
+    index_documents()
+    logger.info("PTO policy indexing completed.")
 
-app = FastAPI(title="PTO Agent")
+    yield
+
+app = FastAPI(title="PTO Agent", lifespan=lifespan)
 
 logger = logging.getLogger(__name__)
 
