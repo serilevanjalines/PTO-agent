@@ -17,6 +17,7 @@ from .rag import index_documents
 from .data_store import _EMPLOYEES
 from .agent_graph import graph
 
+#contextmanager → manages the beginning and ending of some operation.
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("Indexing PTO policies...")
