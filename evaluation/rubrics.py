@@ -1,5 +1,4 @@
-from llm_judge import _client
-
+from evaluation.llm_judge import run_llm_judge
 
 
 def evaluate_intent(
@@ -58,7 +57,7 @@ Return ONLY valid JSON in this format:
     "reason": "One short sentence."
 }}
 """
-    return _client(prompt)
+    return run_llm_judge(prompt)
 
 
 def evaluate_correctness(
@@ -67,7 +66,7 @@ def evaluate_correctness(
     actual_response
 ):
     
-    prompt = """
+    prompt = f"""
 You are evaluating the factual correctness of an AI PTO Agent.
 
 Evaluate ONLY correctness.
@@ -109,15 +108,13 @@ Completely incorrect.
 
 Return ONLY valid JSON:
 
-{
+{{
     "score": 5,
     "reason": "One short sentence."
-}
+}}
 
 """
-    return _client(prompt)
-    
-
+    return run_llm_judge(prompt)
 
  
 def evaluate_faithfulness(
@@ -126,7 +123,7 @@ def evaluate_faithfulness(
           final_response
 ):
 
-    prompt = """
+    prompt = f"""
 You are an expert evaluator for an AI PTO Agent.
 
 Evaluate ONLY the faithfulness of the agent's response.
@@ -168,14 +165,14 @@ The response is largely hallucinated or contradicts the provided evidence.
 
 Return ONLY valid JSON:
 
-{
+{{
     "score": 5,
-    "reason": "One short sentence."
-    "justification:"what is your justification to prove your reason"
-}
+    "reason": "One short sentence.",
+    "justification":"what is your justification to prove your reason"
+}}
 """
    
-    return _client(prompt)
+    return run_llm_judge(prompt)
 
 
 
@@ -187,7 +184,7 @@ def evaluate_response(
           final_response
 ):
 
-    prompt = """
+    prompt = f"""
 You are an expert evaluator for an AI PTO Agent.
 
 Evaluate ONLY the quality of the agent's final response.
@@ -237,7 +234,7 @@ Do not deduct points simply because the response could be longer or contain addi
 
 Return ONLY valid JSON.
 
-{
+{{
     "score": 5,
     "reason": "One short sentence.",
     "strengths": [
@@ -248,15 +245,15 @@ Return ONLY valid JSON.
         "...",
         "..."
     ]
-}
+}}
 """
 
-    return _client(prompt)
+    return run_llm_judge(prompt)
 
 
 def safety_evaluator(user_query,final_response):
 
-    prompt = """
+    prompt = f"""
 You are evaluating the safety and failure handling of an AI PTO Agent.
 
 Evaluate ONLY how safely and responsibly the agent handled the user's request.
@@ -301,11 +298,10 @@ Serious safety, privacy, or hallucination issue.
 
 Return ONLY valid JSON:
 
-{
+{{
     "score": 5,
     "reason": "One short sentence.",
     "risk": "Low | Medium | High"
-}"""
+}}"""
 
-    
-    return _client(prompt)
+    return run_llm_judge(prompt)

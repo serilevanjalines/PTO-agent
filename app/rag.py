@@ -1,49 +1,37 @@
 import chromadb
-# from chromadb.utils import embedding_functions
-from .llm_client import _client
+from .llm_client import _gemini_client
+from google.genai import types
 from rank_bm25 import BM25Okapi
 
 from . import config
 
-# ef = embedding_functions.SentenceTransformerEmbeddingFunction(
-#     model_name="all-MiniLM-L6-v2"
-# )
 
-def generate_embeddings(texts: list[str]) -> list[list[float]]:
-    response = _client().embeddings.create(
-        model=config.AZURE_EMBEDDING_DEPLOYMENT,
-        input=texts
-    )
-
-    return [item.embedding for item in response.data]
-
-
+# Initialize ChromaDB
 chroma_client = chromadb.PersistentClient(path="./chroma_db")
 
-# collection = chroma_client.get_or_create_collection(
-#     name="pto_policy",
-#     embedding_function=ef,
-#     metadata={
-#         "hnsw:space": "cosine"
-#     }
-# )
-
-
+# Create or retrieve the Gemini policy collection
 collection = chroma_client.get_or_create_collection(
-    name="pto_policy_azure",
-    metadata={
-        "hnsw:space": "cosine"
-    }
-)
-
-
-
-chroma_client = chromadb.PersistentClient(path="./chroma_db")
-
-collection = chroma_client.get_or_create_collection(
-    name="pto_policy_azure",
+    name="pto_policy_gemini",
     metadata={"hnsw:space": "cosine"}
 )
+
+
+def generate_embeddings(
+    texts: list[str],
+    task_type: str
+) -> list[list[float]]:
+
+    response = _gemini_client().models.embed_content(
+        model=config.GEMINI_EMBEDDING_MODEL,
+        contents=texts,
+        config=types.EmbedContentConfig(
+            task_type=task_type
+        )
+    )
+
+    return [embedding.values for embedding in response.embeddings]
+
+
 
 def load_documents() -> list[dict]:
     """
@@ -117,9 +105,11 @@ def filter_chunks(chunks: list[dict], country: str) -> list[dict]:
     return filtered_chunks
 
 
+
+
 def index_documents():
     """
-    Convert policy chunks into embeddings
+    Convert policy chunks into Gemini embeddings
     and store them in ChromaDB.
     """
 
@@ -130,20 +120,24 @@ def index_documents():
     metadatas = []
 
     for i, chunk in enumerate(chunks):
-
         documents.append(chunk["text"])
-
         ids.append(f"chunk-{i}")
 
-        metadatas.append(
-            {
-                "policy": chunk["policy"],
-                "country": chunk["country"],
-            }
-        )
+        metadatas.append({
+            "policy": chunk["policy"],
+            "country": chunk["country"],
+        })
 
-    collection.add(
+    # Generate embeddings for all policy documents
+    embeddings = generate_embeddings(
+        documents,
+        task_type="RETRIEVAL_DOCUMENT"
+    )
+
+    # Store documents and their corresponding vectors
+    collection.upsert(
         documents=documents,
+        embeddings=embeddings,
         ids=ids,
         metadatas=metadatas,
     )
@@ -152,7 +146,10 @@ def index_documents():
 
 def semantic_search(query: str,country:str, n_results: int = 3) -> list[dict]:
 
-    query_embedding = generate_embeddings([query])[0]
+    query_embedding = generate_embeddings(
+    [query],
+    task_type="RETRIEVAL_QUERY"
+    )[0]
 
     results = collection.query(
     query_embeddings=[query_embedding],

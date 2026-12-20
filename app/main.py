@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from openai import BadRequestError
+from google.genai import errors
 import logging
 
 
@@ -17,6 +17,7 @@ from .rag import index_documents
 from .data_store import _EMPLOYEES
 from .agent_graph import graph
 
+#contextmanager → manages the beginning and ending of some operation.
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("Indexing PTO policies...")
@@ -79,13 +80,13 @@ def chat(
                 "role": "user",
                 "content": req.message,
             },
-        ],
-        "employee_id": emp["id"],
+                ],
+                "employee_id": emp["id"],
     },
-    config={
-        "configurable": {
-            "thread_id": emp["id"],
-        }
+                config={
+                "configurable": {
+                "thread_id": emp["id"],
+            }
     }
 )
 
@@ -94,13 +95,11 @@ def chat(
         "reply": str(e)
     }
 
-    except BadRequestError:
+    except errors.APIError:
+        logger.exception("Gemini API error while invoking PTO Agent.")
         return {
-        "reply": (
-            "I'm sorry, but I couldn't process that request. "
-            "Could you rephrase it or provide a little more detail?"
-        )
-    }
+        "reply":( "Sorry, the AI service is temporarily unavailable. Please try again.")
+        }
 
     except Exception:
         logger.exception("Unexpected error while invoking PTO Agent.")
@@ -111,6 +110,7 @@ def chat(
             "Please try again."
         )
     }
+    
 
 
 
@@ -120,7 +120,6 @@ def chat(
     return {
         "reply": final_message.content
     }
-
 
 
 

@@ -1,31 +1,25 @@
 import json
 
-from app.llm_client import _client
+from google.genai import types
+
 from app import config
+from app.llm_client import _gemini_client
 
 
 def run_llm_judge(prompt):
-
-    client = _client()
-
-    response = client.chat.completions.create(
-        model=config.AZURE_CHAT_DEPLOYMENT,
-        messages=[
-            {
-                "role": "user",
-                "content": prompt,
-            }
-        ],
-        temperature=0,
+    response = _gemini_client().models.generate_content(
+        model=config.GEMINI_CHAT_MODEL,
+        contents=prompt,
+        config=types.GenerateContentConfig(
+            temperature=0,
+            response_mime_type="application/json",
+        ),
     )
 
-    content = response.choices[0].message.content
-
     try:
-        return json.loads(content)
-
-    except Exception:
+        return json.loads(response.text)
+    except (json.JSONDecodeError, TypeError):
         return {
             "score": 0,
-            "reason": "Judge returned invalid JSON"
+            "reason": "Judge returned invalid JSON",
         }

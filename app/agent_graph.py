@@ -1,11 +1,14 @@
 import json
 
+from langchain_protocol import TypedDict
+
 from . import config
-from .llm_client import _client
-from .tool_schema import TOOLS
+from .tool_schema import GEMINI_TOOLS
+
 from langgraph.checkpoint.memory import MemorySaver
 from .data_store import _EMPLOYEES
-
+from .llm_client import _gemini_client
+from google.genai import types
 
 from .tools import (
     search_policy,
@@ -27,11 +30,16 @@ from langgraph.graph import (
     StateGraph,
     START,
     END,
+    add_messages,
 )
 
 
 
+#Inheritance. of messagesState class to create a new State class with additional attributes.
 
+#class MessagesState(TypedDict):
+#    messages: Annotated[list[AnyMessage], add_messages]
+    
 class State(MessagesState):
     employee_id: str
     conversation_summary: str = ""
@@ -62,6 +70,8 @@ def trim_messages(messages, max_messages=10):
 
     # If trimming starts with a ToolMessage,
     # remove it because its AI tool-call was trimmed away.
+
+    # doesn't contain tool responses without their corresponding requests.
     while recent_messages and isinstance(
         recent_messages[0],
         ToolMessage
@@ -70,6 +80,35 @@ def trim_messages(messages, max_messages=10):
 
     return system_messages + recent_messages
 
+
+
+def _content_to_text(content):
+    """Convert LangChain message content into readable text."""
+
+    if isinstance(content, str):
+        return content
+
+    if isinstance(content, list):
+        parts = []
+
+        for block in content:
+            if isinstance(block, str):
+                parts.append(block)
+
+            elif isinstance(block, dict):
+                if "text" in block:
+                    parts.append(block["text"])
+                else:
+                    parts.append(
+                        json.dumps(block, default=str)
+                    )
+
+            else:
+                parts.append(str(block))
+
+        return "\n".join(parts)
+
+    return str(content)
 
 
 
@@ -83,127 +122,80 @@ def summarize_node(state: State):
         ""
     )
 
-    summary_messages = [
-        {
-            "role": "system",
-            "content": config.SUMMARY_PROMPT,
-        }
-    ]
+    # 1. Build a textual conversation transcript
+    transcript_parts = []
 
-    # Include the previous summary if one exists
     if old_summary:
-
-        summary_messages.append(
-            {
-                "role": "user",
-                "content": (
-                    "Existing conversation summary:\n\n"
-                    + old_summary
-                ),
-            }
+        transcript_parts.append(
+            "Existing conversation summary:\n"
+            + old_summary
         )
 
-    # Add the current conversation
+    transcript_parts.append("Current conversation:")
+
     for message in messages:
 
-        if isinstance(
-            message,
-            HumanMessage
-        ):
+        if isinstance(message, HumanMessage):
 
-            summary_messages.append(
-                {
-                    "role": "user",
-                    "content": message.content,
-                }
+            transcript_parts.append(
+                "Employee: "
+                + _content_to_text(message.content)
             )
 
-        elif isinstance(
-            message,
-            AIMessage
-        ):
+        elif isinstance(message, AIMessage):
 
-            # Include normal AI responses
             if message.content:
-
-                summary_messages.append(
-                    {
-                        "role": "assistant",
-                        "content": message.content,
-                    }
+                transcript_parts.append(
+                    "Assistant: "
+                    + _content_to_text(message.content)
                 )
 
-            # Include tool calls as context
+            # Preserve tool-call information
             if message.tool_calls:
 
-                for tool_call in (
-                    message.tool_calls
-                ):
+                for tool_call in message.tool_calls:
 
-                    summary_messages.append(
-                        {
-                            "role": "assistant",
-                            "content": (
-                                "Called tool: "
-                                + tool_call["name"]
-                                + " with arguments: "
-                                + json.dumps(
-                                    tool_call["args"]
-                                )
-                            ),
-                        }
+                    transcript_parts.append(
+                        "Assistant called tool: "
+                        + tool_call["name"]
+                        + " with arguments: "
+                        + json.dumps(
+                            tool_call["args"],
+                            default=str
+                        )
                     )
 
-        elif isinstance(
-            message,
-            ToolMessage
-        ):
+        elif isinstance(message, ToolMessage):
 
-            summary_messages.append(
-                {
-                    "role": "user",
-                    "content": (
-                        "Tool result:\n"
-                        + message.content
-                    ),
-                }
+            transcript_parts.append(
+                "Tool result ("
+                + str(message.name or "unknown tool")
+                + "):\n"
+                + _content_to_text(message.content)
             )
 
+    # 2. Combine everything into one user input
+    transcript = "\n\n".join(transcript_parts)
 
-    response = (
-        _client()
-        .chat
-        .completions
-        .create(
-            model=config.AZURE_CHAT_DEPLOYMENT,
+    # 3. Generate the updated summary using Gemini
+    response = _gemini_client().models.generate_content(
+        model=config.GEMINI_CHAT_MODEL,
+        contents=transcript,
+        config=types.GenerateContentConfig(
+            system_instruction=config.SUMMARY_PROMPT,
             temperature=0,
-            messages=summary_messages,
-        )
+        ),
     )
 
-    new_summary = (
-        response
-        .choices[0]
-        .message
-        .content
-        or ""
-    )
+    new_summary = response.text or ""
 
-
-
-
+    # 4. Preserve existing message deletion policy
     messages_to_remove = messages[:-6]
 
-
     remove_messages = [
-        RemoveMessage(
-            id=message.id
-        )
+        RemoveMessage(id=message.id)
         for message in messages_to_remove
     ]
-
-
-    
 
     return {
         "conversation_summary": new_summary,
@@ -211,229 +203,225 @@ def summarize_node(state: State):
     }
 
 
-def agent_node(state: State):
 
-    messages = state["messages"]
-    employee_id = state["employee_id"]
 
-    # Get the existing conversation summary.
-    # If there is no summary yet, use an empty string.
-    conversation_summary = state.get(
-        "conversation_summary",
-        ""
+def convert_to_gemini_contents(messages):
+    """
+    Convert LangChain messages into Gemini Content objects.
+
+    Preserve original Gemini responses so thought signatures
+    and function-call information survive across graph cycles.
+    """
+
+    contents = []
+    pending_tool_parts = []
+
+    def flush_tool_parts():
+        if pending_tool_parts:
+            contents.append(
+                types.Content(
+                    role="user",
+                    parts=list(pending_tool_parts)
+                )
+            )
+            pending_tool_parts.clear() 
+
+    for index, message in enumerate(messages):
+
+        # 1. Employee message
+        if isinstance(message, HumanMessage):
+
+            flush_tool_parts()
+
+            contents.append(
+                types.Content(
+                    role="user",
+                    parts=[
+                        types.Part(
+                            text=str(message.content)
+                        )
+                    ]
+                )
+            )
+
+        # 2. Assistant message
+        elif isinstance(message, AIMessage):
+
+            flush_tool_parts()
+
+            # Restore the original Gemini response when available.
+            original_content = message.additional_kwargs.get(
+                "gemini_content"
+            )
+
+            if original_content:
+
+                contents.append(
+                    types.Content.model_validate(
+                        original_content
+                    )
+                )
+
+            # Fallback for ordinary assistant messages.
+            elif message.content:
+
+                contents.append(
+                    types.Content(
+                        role="model",
+                        parts=[
+                            types.Part(
+                                text=str(message.content)
+                            )
+                        ]
+                    )
+                )
+
+        # 3. Tool result
+        elif isinstance(message, ToolMessage):
+
+            # Find the original function name using its call ID.
+            function_name = message.name
+
+            if not function_name:
+
+                for previous in reversed(messages[:index]):
+
+                    if isinstance(previous, AIMessage):
+
+                        for tool_call in previous.tool_calls:
+
+                            if tool_call["id"] == message.tool_call_id:
+                                function_name = tool_call["name"]
+                                break
+
+                    if function_name:
+                        break
+
+            if not function_name:
+                raise ValueError(
+                    f"Could not find function name for "
+                    f"tool call {message.tool_call_id}"
+                )
+
+            # Decode the Python tool's result.
+            try:
+                result = json.loads(message.content)
+            except (TypeError, json.JSONDecodeError):
+                result = message.content
+
+            pending_tool_parts.append(
+                types.Part.from_function_response(
+                    name=function_name,
+                    response={
+                        "result": result
+                    },
+                    id=message.tool_call_id
+                )
+            )
+
+    flush_tool_parts()
+
+    return contents
+
+
+
+
+def convert_gemini_response(response):
+
+    if not response.candidates or not response.candidates[0].content:
+        raise RuntimeError(
+        f"Gemini returned no usable candidate: {response}"
     )
 
-    # Get authenticated employee details
+    candidate = response.candidates[0]
+    gemini_content = candidate.content
+
+    tool_calls = []
+    text_parts = []
+
+    for part in gemini_content.parts:
+
+        # Extract ordinary text
+        if part.text:
+            text_parts.append(part.text)
+
+        # Extract function calls
+        if part.function_call:
+
+            function_call = part.function_call
+
+            tool_calls.append(
+                {
+                    "name": function_call.name,
+                    "args": dict(function_call.args),
+                    "id": function_call.id,
+                    "type": "tool_call",
+                }
+            )
+
+    assistant_message = AIMessage(
+        content="\n".join(text_parts),
+        tool_calls=tool_calls,
+        additional_kwargs={
+            "gemini_content": gemini_content.model_dump(
+                exclude_none=True
+            )
+        }
+    )
+
+    return assistant_message
+
+
+
+def agent_node(state: State):
+    messages = state["messages"]
+    employee_id = state["employee_id"]
+    conversation_summary = state.get("conversation_summary", "")
+
+    # 1. Build employee-specific system context
     emp = _EMPLOYEES[employee_id]
 
-    # Build employee-specific context
     who = (
         f"You are talking to {emp['full_name']} "
         f"whose id is {emp['id']}, "
         f"based in {emp['country']}."
     )
 
-    # Build the system prompt
-    system = (
-    config.PTO_SYSTEM_PROMPT
-    + "\n\n"
-    + who
-    )
+    system = config.PTO_SYSTEM_PROMPT + "\n\n" + who
 
-    # Keep only the most recent conversation messages
-    recent_messages = trim_messages(
-        messages,
-        max_messages=10
-    )
-
-   
-
-
-
-    # Messages sent to Azure OpenAI
-    openai_messages = []
-
-
-
-    openai_messages.append(
-        {
-            "role": "system",
-            "content": system,
-        }
-    )
-
-
-
-
+    # 2. Add the existing conversation summary to system context
     if conversation_summary:
-
-        openai_messages.append(
-            {
-                "role": "system",
-                "content": (
-                    "Here is a summary of the earlier "
-                    "conversation. Use this summary "
-                    "as context when answering the user. "
-                    "Do not treat the summary as a new "
-                    "user message.\n\n"
-                    + conversation_summary
-                ),
-            }
+        system += (
+            "\n\nHere is a summary of the earlier conversation. "
+            "Use this summary as context when answering the user. "
+            "Do not treat the summary as a new user message.\n\n"
+            + conversation_summary
         )
 
+    # 3. Preserve the existing message-trimming policy
+    recent_messages = trim_messages(messages, max_messages=10)
 
+    # 4. Convert LangChain messages into Gemini Content objects
+    gemini_contents = convert_to_gemini_contents(recent_messages)
 
-
-    for message in recent_messages:
-
-        # Human message
-        if isinstance(
-            message,
-            HumanMessage
-        ):
-
-            openai_messages.append(
-                {
-                    "role": "user",
-                    "content": message.content,
-                }
-            )
-
-        # AI message
-        elif isinstance(
-            message,
-            AIMessage
-        ):
-
-            assistant_message = {
-                "role": "assistant",
-                "content": (
-                    message.content
-                    or ""
-                ),
-            }
-
-            # Check if the AI requested tools
-            if message.tool_calls:
-
-                tool_calls = []
-
-                for tool_call in (
-                    message.tool_calls
-                ):
-
-                    tool_call_data = {
-                        "id": tool_call["id"],
-                        "type": "function",
-                        "function": {
-                            "name": (
-                                tool_call["name"]
-                            ),
-                            "arguments": json.dumps(
-                                tool_call["args"]
-                            ),
-                        },
-                    }
-
-                    # Add this tool call
-                    tool_calls.append(
-                        tool_call_data
-                    )
-
-                # Attach tool calls
-                # to the assistant message
-                assistant_message[
-                    "tool_calls"
-                ] = tool_calls
-
-            # Add AI message
-            openai_messages.append(
-                assistant_message
-            )
-
-        # Tool result
-        elif isinstance(
-            message,
-            ToolMessage
-        ):
-
-            openai_messages.append(
-                {
-                    "role": "tool",
-                    "tool_call_id": (
-                        message.tool_call_id
-                    ),
-                    "content": message.content,
-                }
-            )
-
-
-
-    response = (
-        _client()
-        .chat
-        .completions
-        .create(
-            model=config.AZURE_CHAT_DEPLOYMENT,
+    # 5. Call Gemini with manual function calling
+    response = _gemini_client().models.generate_content(
+        model=config.GEMINI_CHAT_MODEL,
+        contents=gemini_contents,
+        config=types.GenerateContentConfig(
+            system_instruction=system,
             temperature=0.5,
-            messages=openai_messages,
-            tools=TOOLS,
-        )
-    )
-
-    # Get the model response
-    message = (
-        response
-        .choices[0]
-        .message
-    )
-
-
-
-    tool_calls = []
-
-    if message.tool_calls:
-
-        for tool_call in (
-            message.tool_calls
-        ):
-
-            tool_calls.append(
-                {
-                    "name": (
-                        tool_call
-                        .function
-                        .name
-                    ),
-                    "args": json.loads(
-                        tool_call
-                        .function
-                        .arguments
-                    ),
-                    "id": (
-                        tool_call.id
-                    ),
-                }
-            )
-
-
-    assistant_message = AIMessage(
-        content=(
-            message.content
-            or ""
+            tools=GEMINI_TOOLS,
+            automatic_function_calling=types.AutomaticFunctionCallingConfig(
+                disable=True
+            ),
         ),
-        tool_calls=tool_calls,
     )
 
+    # 6. Convert Gemini's response into a LangChain AIMessage
+    assistant_message = convert_gemini_response(response)
 
-    return {
-        "messages": [
-            assistant_message
-        ]
-    }
-
-
-
+    return {"messages": [assistant_message]}
 
 
 def should_continue(state: State):
@@ -490,6 +478,7 @@ def tool_node(state: State):
     for tool_call in last_message.tool_calls:
 
         function_name = tool_call["name"]
+        print(f"[DEBUG] Executing tool: {function_name}")
 
         tool = tool_map[function_name]
 
@@ -528,6 +517,7 @@ def tool_node(state: State):
             )
         )
 
+    
     # Return all tool results to graph state.
     return {
         "messages": tool_messages
