@@ -12,16 +12,17 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "data"
 POLICY_DIR = ROOT / "samples" / "policies"
 
-AZURE_ENDPOINT = os.getenv("AZURE_OPENAI_ENDPOINT")
-AZURE_API_KEY = os.getenv("AZURE_OPENAI_API_KEY")
-AZURE_API_VERSION = os.getenv("AZURE_OPENAI_API_VERSION", "2024-08-01-preview")
-AZURE_CHAT_DEPLOYMENT = os.getenv("AZURE_OPENAI_CHAT_DEPLOYMENT", "gpt-4o-mini")
 EMAIL_ADDRESS: str = os.getenv("EMAIL_ADDRESS")
 EMAIL_PASSWORD: str = os.getenv("EMAIL_PASSWORD")
 HR_EMAIL: str = os.getenv("HR_EMAIL")
-AZURE_EMBEDDING_DEPLOYMENT = os.getenv(
-    "AZURE_OPENAI_EMBEDDING_DEPLOYMENT",
-    "text-embedding-ada-002"
+
+
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+GEMINI_CHAT_MODEL = os.getenv(
+    "GEMINI_CHAT_MODEL", "gemini-3.5-flash-lite"
+)
+GEMINI_EMBEDDING_MODEL = os.getenv(
+    "GEMINI_EMBEDDING_MODEL", "gemini-embedding-001"
 )
 
 today = date.today()
