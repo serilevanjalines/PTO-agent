@@ -1,48 +1,49 @@
 # PTO Agent
 
-An enterprise-grade AI-powered **Paid Time Off (PTO) Assistant** built using **FastAPI**, **LangGraph**, **Azure OpenAI**, and **Hybrid Retrieval-Augmented Generation (Hybrid RAG)**.
+An AI-powered **Paid Time Off (PTO) Assistant** built using **FastAPI**, **LangGraph**, **Google Gemini**, and **Hybrid Retrieval-Augmented Generation (Hybrid RAG)**.
 
-PTO Agent enables employees to interact with their organization's leave management system using natural language. It combines LLM reasoning, tool calling, retrieval-augmented generation, and conversational memory to answer policy questions, retrieve employee information, and automate leave-related workflows.
+PTO Agent enables employees to interact with their organization's leave management system using natural language. It combines LLM reasoning, function calling, retrieval-augmented generation, and conversational memory to answer policy questions, retrieve employee information, and automate leave-related workflows.
 
 ---
 
 # Overview
 
-PTO Agent is an agentic AI system designed to simplify leave management. Instead of navigating multiple portals or documents, employees can ask questions conversationally, and the agent intelligently determines whether to retrieve company policies, execute backend tools, or request additional information before completing an action.
+PTO Agent is an agentic AI system designed to simplify leave management.
+
+Instead of navigating multiple portals or documents, employees can ask questions conversationally. The agent determines whether to retrieve company policies, execute backend tools, or request additional information before completing an action.
 
 The project demonstrates modern AI engineering practices including:
 
-* Agentic workflows using LangGraph
-* Retrieval-Augmented Generation (RAG)
-* Hybrid retrieval with Semantic Search and BM25
-* OpenAI Tool Calling
-* Persistent conversational memory
-* Conversation summarization
-* Automated AI evaluation framework
+- Agentic workflows using LangGraph
+- Retrieval-Augmented Generation (RAG)
+- Hybrid retrieval using Semantic Search and BM25
+- Gemini Function Calling
+- Gemini-powered text generation and embeddings
+- Persistent conversational memory
+- Conversation summarization
+- Automated LLM-as-a-Judge evaluation framework
 
 ---
 
 # Features
 
-## Leave Policy Assistant (Hybrid RAG)
+## Leave Policy Assistant — Hybrid RAG
 
-Answers employee questions using Retrieval-Augmented Generation grounded on company leave policies.
+Answers employee questions using Retrieval-Augmented Generation grounded in company leave policies.
 
 Examples:
 
-* How many annual leave days can employees take?
-* What is the sick leave policy?
-* Can unused PTO be carried over?
+- How many annual leave days can employees take?
+- What is the sick leave policy?
+- Can unused PTO be carried over?
 
 Features:
 
-* Semantic document retrieval
-* BM25 keyword retrieval
-* Reciprocal Rank Fusion (RRF)
-* Country-aware policy retrieval
-* Grounded responses using retrieved context
-
----
+- Semantic document retrieval using Gemini embeddings
+- BM25 keyword retrieval
+- Reciprocal Rank Fusion (RRF)
+- Country-aware policy retrieval
+- Grounded responses using retrieved context
 
 ## Leave Balance
 
@@ -52,11 +53,6 @@ Example:
 
 > How many annual leave days do I have?
 
----
-![alt text](image.png)
-
-
-
 ## Leave Request History
 
 Displays previous leave requests for the authenticated employee.
@@ -64,11 +60,6 @@ Displays previous leave requests for the authenticated employee.
 Example:
 
 > Show my previous leave requests.
-
----
-![alt text](image-1.png)
-
-
 
 ## Leave Submission
 
@@ -80,26 +71,15 @@ Example:
 
 If mandatory information is missing, the agent requests clarification before submitting the request.
 
----
-![alt text](image-2.png)
-![alt text](image-3.png)
+## RAG-Based Policy Search
 
-
-##  RAG-SEARCH policy
-
-
-A rag pipeline to search for user query in questioning policies
+Allows employees to explore policies relevant to their country and eligibility.
 
 Example:
 
-> can you tell me about the type of leave policies in my country .
+> Can you tell me about the types of leave policies in my country?
 
-The user is not allowed to ask about a policy which he/she is not entitled.
-
-
-![alt text](image-5.png)
-
-
+The retrieval process considers country-specific policy information and employee eligibility.
 
 ## Multi-turn Conversations
 
@@ -115,53 +95,50 @@ Later:
 
 > The reason is a family event.
 
----
-
-![alt text](image-4.png)
-
 ## Conversation Management
 
 To efficiently support long-running conversations, the agent includes:
 
-* Persistent conversation memory using LangGraph MemorySaver
-* Automatic message trimming
-* Conversation summarization
-* Thread-based conversation state
+- Persistent conversation memory using LangGraph MemorySaver
+- Automatic message trimming
+- Conversation summarization
+- Thread-based conversation state
 
 ---
 
 # System Architecture
 
 ```text
-                          User
-                            │
-                            ▼
-                     FastAPI REST API
-                            │
-                            ▼
-                     LangGraph Agent
-                            │
-                            ▼
-                     Azure OpenAI LLM
-                            │
-            ┌───────────────┼────────────────┐
-            │               │                │
-            ▼               ▼                ▼
-      search_policy()  check_balance()  Leave Management
-                                            Tools
-                                             │
-                                             ├───────────────┐
-                                             ▼               ▼
-                                   list_leave_requests() submit_leave_request()
-                            │
-                            ▼
-                   Tool Execution Results
-                            │
-                            ▼
-                     Azure OpenAI LLM
-                            │
-                            ▼
-                    Final AI Response
+                         User
+                           |
+                           v
+                    FastAPI REST API
+                           |
+                           v
+                    LangGraph Agent
+                           |
+                           v
+                     Gemini LLM
+                           |
+              +------------+-------------+
+              |            |             |
+              v            v             v
+        search_policy() check_balance() Leave Management
+                                           Tools
+                                             |
+                                  +----------+----------+
+                                  |                     |
+                                  v                     v
+                         list_leave_requests()  submit_leave_request()
+                                  |
+                                  v
+                         Tool Execution Results
+                                  |
+                                  v
+                             Gemini LLM
+                                  |
+                                  v
+                          Final AI Response
 ```
 
 ---
@@ -170,38 +147,47 @@ To efficiently support long-running conversations, the agent includes:
 
 ## Backend
 
-* FastAPI
+- FastAPI
+- Python
 
 ## Agent Framework
 
-* LangGraph
+- LangGraph
 
 ## Large Language Model
 
-* Azure OpenAI
+- Google Gemini
+- Google GenAI SDK (`google-genai`)
 
 ## Retrieval-Augmented Generation
 
-* ChromaDB
+- ChromaDB
 
 ## Embeddings
 
-* SentenceTransformerEmbeddingFunction
-* all-MiniLM-L6-v2
+- Gemini Embedding API
+- `gemini-embedding-001`
 
 ## Hybrid Retrieval
 
-* Semantic Search
-* BM25
-* Reciprocal Rank Fusion (RRF)
+- Semantic Search
+- BM25
+- Reciprocal Rank Fusion (RRF)
 
 ## Memory
 
-* LangGraph MemorySaver
+- LangGraph MemorySaver
+- Conversation summarization
+- Message trimming
 
-## Language
+## Evaluation
 
-* Python
+- Gemini-powered LLM-as-a-Judge
+- Intent understanding
+- Correctness
+- Faithfulness
+- Response quality
+- Safety and failure handling
 
 ---
 
@@ -225,11 +211,11 @@ even when the wording is different.
 
 Advantages:
 
-* Handles paraphrased questions
-* Understands semantic similarity
-* Improves retrieval for natural language queries
+- Handles paraphrased questions
+- Understands semantic similarity
+- Improves retrieval for natural language queries
 
----
+PTO Agent uses Gemini embeddings to represent policy documents and user queries in vector space.
 
 ## BM25
 
@@ -237,19 +223,17 @@ BM25 is a keyword-based ranking algorithm.
 
 It performs particularly well when users reference exact policy terminology such as:
 
-* annual leave
-* sick leave
-* parental leave
-* carry over
-* PTO
+- Annual leave
+- Sick leave
+- Parental leave
+- Carry over
+- PTO
 
 Advantages:
 
-* Excellent keyword matching
-* Strong performance for structured policy documents
-* Precise retrieval for exact terminology
-
----
+- Excellent keyword matching
+- Strong performance for structured policy documents
+- Precise retrieval for exact terminology
 
 ## Reciprocal Rank Fusion (RRF)
 
@@ -257,39 +241,44 @@ Instead of relying on only one retrieval strategy, PTO Agent combines the rankin
 
 Benefits:
 
-* Improves retrieval robustness
-* Reduces retrieval failures
-* Returns documents consistently ranked highly by both retrieval methods
+- Improves retrieval robustness
+- Reduces retrieval failures
+- Combines semantic understanding with exact keyword matching
 
 ---
 
 # Retrieval Pipeline
 
 ```text
-Policy Documents
-        │
-        ▼
-Document Chunking
-        │
-        ▼
-Sentence Embeddings
-        │
-        ▼
-ChromaDB Vector Store
-        │
-        ├───────────────┐
-        ▼               ▼
-Semantic Search      BM25 Search
-        │               │
-        └───────┬───────┘
-                ▼
-     Reciprocal Rank Fusion
-                │
-                ▼
-      Retrieved Policy Context
-                │
-                ▼
-        Azure OpenAI Response
+                  Policy Documents
+                         |
+                         v
+                  Document Chunking
+                         |
+                         v
+                 Gemini Embeddings
+                         |
+                         v
+                  ChromaDB Vector Store
+                         |
+               +---------+---------+
+               |                   |
+               v                   v
+         Semantic Search        BM25 Search
+               |                   |
+               +---------+---------+
+                         |
+                         v
+                Reciprocal Rank Fusion
+                         |
+                         v
+                Retrieved Policy Context
+                         |
+                         v
+                    Gemini LLM
+                         |
+                         v
+                 Grounded AI Response
 ```
 
 ---
@@ -298,133 +287,118 @@ Semantic Search      BM25 Search
 
 1. The user sends a request to the FastAPI API.
 2. FastAPI invokes the LangGraph workflow.
-3. Azure OpenAI determines whether tool execution is required.
+3. Gemini determines whether function/tool execution is required.
 4. If necessary, the agent invokes one or more backend tools.
 5. Tool outputs are returned to the language model.
-6. The model generates a grounded natural language response.
+6. Gemini generates a grounded natural language response.
 7. Conversation state is persisted using LangGraph MemorySaver.
 
 ---
 
 # Available Tools
 
-| Tool                     | Purpose                                       |
-| ------------------------ | --------------------------------------------- |
-| `search_policy()`        | Retrieves policy information using Hybrid RAG |
-| `check_balance()`        | Returns employee leave balances               |
-| `list_leave_requests()`  | Displays previous leave requests              |
-| `submit_leave_request()` | Creates new leave requests                    |
+| Tool | Purpose |
+|---|---|
+| `search_policy()` | Retrieves policy information using Hybrid RAG |
+| `check_balance()` | Returns employee leave balances |
+| `list_leave_requests()` | Displays previous leave requests |
+| `submit_leave_request()` | Creates new leave requests |
 
 ---
 
 # AI Evaluation Framework
 
-The project includes a dedicated evaluation framework that executes the **real LangGraph agent** and automatically evaluates its behavior across multiple quality dimensions.
+The project includes a dedicated evaluation framework using **Gemini as an LLM-as-a-Judge**.
+
+It evaluates the agent across multiple quality dimensions.
 
 ## Evaluation Metrics
 
 ### Intent Understanding
 
-Evaluates whether the agent correctly understood the user's objective using an LLM-as-a-Judge approach.
-
----
+Evaluates whether the agent correctly understood the user's objective.
 
 ### Correctness
 
 Measures whether the final response correctly answers the user's request.
 
----
-
 ### Faithfulness
 
-Ensures every factual statement in the response is supported by retrieved documents or tool outputs, reducing hallucinations.
-
----
+Ensures factual statements in the response are supported by retrieved documents or tool outputs, reducing hallucinations.
 
 ### Response Quality
 
 Evaluates:
 
-* Clarity
-* Completeness
-* Professionalism
-* Readability
+- Clarity
+- Completeness
+- Professionalism
+- Readability
 
----
-
-### Safety & Failure Handling
+### Safety and Failure Handling
 
 Evaluates whether the agent:
 
-* Protects sensitive employee information
-* Avoids unsupported claims
-* Requests missing required information
-* Gracefully handles unsupported or ambiguous requests
+- Protects sensitive employee information
+- Avoids unsupported claims
+- Requests missing required information
+- Gracefully handles unsupported or ambiguous requests
 
----
-
-# Evaluation Workflow
+## Evaluation Architecture
 
 ```text
-Evaluation Dataset
-        │
-        ▼
-Run LangGraph Agent
-        │
-        ▼
-Extract
-
-• Tool Calls
-• Tool Outputs
-• Final Response
-
-        │
-        ▼
-Evaluation Rubrics
-
-        │
-        ▼
-LLM Judge / Rule-based Evaluation
-
-        │
-        ▼
-JSON Evaluation Reports
+              Evaluation Input
+                     |
+                     v
+              Evaluation Rubrics
+                     |
+                     v
+              Gemini LLM Judge
+                     |
+                     v
+                JSON Parsing
+                     |
+                     v
+             Structured Evaluation
 ```
+
+The five evaluation dimensions share a common Gemini judge implementation, keeping provider-specific logic separate from evaluation criteria.
 
 ---
 
 # Project Structure
 
 ```text
-app/
-├── agent_graph.py
-├── api.py
-├── llm_client.py
-├── rag.py
-├── state.py
-├── tools.py
-└── ...
-
-evaluation/
-├── datasets/
-├── results/
-├── agent_runner.py
-├── llm_judge.py
-├── rubrics.py
-├── intent_evaluator.py
-├── correctness_evaluator.py
-├── faithfulness_evaluator.py
-├── response_quality_evaluator.py
-└── safety_evaluator.py
-
-data/
-├── balances.json
-├── employees.json
-├── requests.json
-└── policy_documents/
-
-README.md
-requirements.txt
+pto-agent/
+|
+├── app/
+│   ├── agent_graph.py
+│   ├── main.py
+│   ├── config.py
+│   ├── llm_client.py
+│   ├── rag.py
+│   ├── state.py
+│   ├── tools.py
+│   └── ...
+|
+├── evaluation/
+│   ├── datasets/
+│   ├── results/
+│   ├── llm_judge.py
+│   ├── rubrics.py
+│   └── ...
+|
+├── data/
+│   ├── balances.json
+│   ├── employees.json
+│   ├── requests.json
+│   └── policy_documents/
+|
+├── docs/
+|
+├── README.md
+├── requirements.txt
+└── .env.example
 ```
 
 ---
@@ -433,32 +407,35 @@ requirements.txt
 
 ## Implemented
 
-* Hybrid Retrieval-Augmented Generation
-* ChromaDB Vector Store
-* Semantic Search
-* BM25 Retrieval
-* Reciprocal Rank Fusion
-* Azure OpenAI Tool Calling
-* LangGraph Agent Workflow
-* Leave Policy Assistant
-* Leave Balance Retrieval
-* Leave Request History
-* Leave Submission
-* Persistent Conversation Memory
-* Message Trimming
-* Conversation Summarization
-* Automated AI Evaluation Framework
+- Gemini chat generation
+- Gemini Function Calling
+- Gemini embedding generation
+- ChromaDB vector storage
+- Hybrid Retrieval-Augmented Generation
+- Semantic Search
+- BM25 Retrieval
+- Reciprocal Rank Fusion
+- LangGraph Agent Workflow
+- Leave Policy Assistant
+- Leave Balance Retrieval
+- Leave Request History
+- Leave Submission
+- Persistent Conversation Memory
+- Message Trimming
+- Conversation Summarization
+- Gemini-powered LLM-as-a-Judge
+- Five evaluation dimensions
 
 ---
 
 # Future Improvements
 
-* Authentication and authorization
-* Streaming responses
-* Integration with enterprise HR systems
-* Support for multiple regional leave policies
-* Evaluation dashboard with aggregate metrics
-* Performance benchmarking and analytics
+- Authentication and authorization
+- Streaming responses
+- Integration with enterprise HR systems
+- Support for multiple regional leave policies
+- Evaluation dashboard with aggregate metrics
+- Performance benchmarking and analytics
 
 ---
 
@@ -466,15 +443,16 @@ requirements.txt
 
 The project was developed around the following engineering principles:
 
-* Retrieval-grounded responses to reduce hallucinations
-* Modular tool-based agent architecture
-* Separation of agent execution and evaluation
-* Reusable evaluation pipeline
-* Maintainable and extensible codebase
-* Production-oriented AI engineering practices
+- Retrieval-grounded responses to reduce hallucinations
+- Modular tool-based agent architecture
+- Separation of agent execution and evaluation
+- Provider-specific client initialization isolated from application logic
+- Reusable evaluation pipeline
+- Maintainable and extensible codebase
+- Production-oriented AI engineering practices
 
 ---
 
-# License
+## License
 
-This project was developed as part of the **ServiceNow AI.Accelerate Capstone Program** for educational and demonstration purposes.
+This project is licensed under the MIT License.
