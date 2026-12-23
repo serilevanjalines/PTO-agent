@@ -82,7 +82,7 @@ def trim_messages(messages, max_messages=10):
 
 
 
-def _content_to_text(content):
+def _extract_text_for_summary(content):
     """Convert LangChain message content into readable text."""
 
     if isinstance(content, str):
@@ -139,7 +139,7 @@ def summarize_node(state: State):
 
             transcript_parts.append(
                 "Employee: "
-                + _content_to_text(message.content)
+                + _extract_text_for_summary(message.content)
             )
 
         elif isinstance(message, AIMessage):
@@ -147,7 +147,7 @@ def summarize_node(state: State):
             if message.content:
                 transcript_parts.append(
                     "Assistant: "
-                    + _content_to_text(message.content)
+                    + _extract_text_for_summary(message.content)
                 )
 
             # Preserve tool-call information
@@ -171,7 +171,7 @@ def summarize_node(state: State):
                 "Tool result ("
                 + str(message.name or "unknown tool")
                 + "):\n"
-                + _content_to_text(message.content)
+                + _extract_text_for_summary(message.content)
             )
 
     # 2. Combine everything into one user input
@@ -205,7 +205,7 @@ def summarize_node(state: State):
 
 
 
-def convert_to_gemini_contents(messages):
+def langchain_to_gemini_contents(messages):
     """
     Convert LangChain messages into Gemini Content objects.
 
@@ -326,7 +326,7 @@ def convert_to_gemini_contents(messages):
 
 
 
-def convert_gemini_response(response):
+def gemini_response_to_langchain(response):
 
     if not response.candidates or not response.candidates[0].content:
         raise RuntimeError(
@@ -402,7 +402,7 @@ def agent_node(state: State):
     recent_messages = trim_messages(messages, max_messages=10)
 
     # 4. Convert LangChain messages into Gemini Content objects
-    gemini_contents = convert_to_gemini_contents(recent_messages)
+    gemini_contents = langchain_to_gemini_contents(recent_messages)
 
     # 5. Call Gemini with manual function calling
     response = _gemini_client().models.generate_content(
@@ -419,7 +419,7 @@ def agent_node(state: State):
     )
 
     # 6. Convert Gemini's response into a LangChain AIMessage
-    assistant_message = convert_gemini_response(response)
+    assistant_message = gemini_response_to_langchain(response)
 
     return {"messages": [assistant_message]}
 
