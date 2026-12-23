@@ -1,7 +1,5 @@
 import json
 
-from langchain_protocol import TypedDict
-
 from . import config
 from .tool_schema import GEMINI_TOOLS
 
