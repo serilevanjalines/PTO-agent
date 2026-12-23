@@ -1,7 +1,5 @@
 import json
 
-from langchain_protocol import TypedDict
-
 from . import config
 from .tool_schema import GEMINI_TOOLS
 
@@ -84,6 +82,7 @@ def trim_messages(messages, max_messages=10):
 
 def _extract_text_for_summary(content):
     """Convert LangChain message content into readable text."""
+    """Content is just text or content inside AIMessage , HumanMessage"""
 
     if isinstance(content, str):
         return content
