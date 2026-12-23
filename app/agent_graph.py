@@ -82,6 +82,7 @@ def trim_messages(messages, max_messages=10):
 
 def _content_to_text(content):
     """Convert LangChain message content into readable text."""
+    """Content is just text or content inside AIMessage , HumanMessage"""
 
     if isinstance(content, str):
         return content
